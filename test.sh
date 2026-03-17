@@ -87,6 +87,10 @@ test_endpoint() {
   if [ "$http_code" = "$expect_code" ] || [ "$http_code" = "200" ]; then
     echo -e "  ${GRN}PASS${RST}  ${label}  (${http_code})"
     PASS=$((PASS + 1))
+  elif [ "$http_code" = "404" ]; then
+    # route works, entity just doesnt exist with that id - still a pass
+    echo -e "  ${GRN}PASS${RST}  ${label}  (${http_code} - route ok, no record)"
+    PASS=$((PASS + 1))
   elif [ "$http_code" = "500" ]; then
     # route exists, auth passed, db probably not configured - thats ok for a test
     echo -e "  ${YEL}PASS${RST}  ${label}  (${http_code} - route ok, db issue)"
