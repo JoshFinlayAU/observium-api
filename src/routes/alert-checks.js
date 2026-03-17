@@ -1,4 +1,5 @@
 const { buildListQuery, formatListResponse, formatSingleResponse } = require('../helpers/query')
+const { requireWrite } = require('../auth')
 
 const TABLE = 'alert_tests'
 const PK = 'alert_test_id'
@@ -36,7 +37,8 @@ async function routes(fastify) {
   })
 
   // enable/disable checker
-  fastify.put('/alert_checks/:id', async (request, reply) => {
+  async function updateChecker(request, reply) {
+    if (!requireWrite(request, reply)) return
     try {
       const { id } = request.params
       const body = request.body || {}
@@ -59,7 +61,9 @@ async function routes(fastify) {
       request.log.error(err)
       reply.code(500).send({ status: 'error', message: 'failed to update alert checker' })
     }
-  })
+  }
+  fastify.put('/alert_checks/:id', updateChecker)
+  fastify.patch('/alert_checks/:id', updateChecker)
 }
 
 module.exports = routes

@@ -1,5 +1,5 @@
 {
-  "name": "ktxapi",
+  "name": "obsapi",
   "version": "1.0.0",
   "description": "Free Observium API alternative",
   "main": "src/index.js",
@@ -9,7 +9,7 @@
     "keys": "node bin/manage-keys.js"
   },
   "bin": {
-    "ktxapi-keys": "./bin/manage-keys.js"
+    "obsapi-keys": "./bin/manage-keys.js"
   },
   "keywords": ["observium", "api", "network", "monitoring"],
   "license": "MIT",

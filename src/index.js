@@ -40,6 +40,7 @@ const routes = [
   require('./routes/sensors'),
   require('./routes/status'),
   require('./routes/storage'),
+  require('./routes/graphs'),
 ]
 
 for (const route of routes) {
@@ -63,5 +64,5 @@ app.listen({ host: config.api.host, port: config.api.port }, (err, address) => {
     app.log.error(err)
     process.exit(1)
   }
-  app.log.info(`ktxapi listening on ${address}`)
+  app.log.info(`obsapi listening on ${address}`)
 })

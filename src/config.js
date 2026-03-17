@@ -15,4 +15,5 @@ module.exports = {
     logLevel: process.env.LOG_LEVEL || 'info',
   },
   keysFile: path.resolve(process.env.API_KEYS_FILE || path.join(__dirname, '..', 'api-keys.json')),
+  rrdDir: process.env.RRD_DIR || '/opt/observium/rrd',
 }

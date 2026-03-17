@@ -1,21 +1,22 @@
-# ktxapi
+# obsapi
 
 Free REST API for Observium. Drop-in replacement for the paid Observium API.
 
 ## Quick Start
 
 ```bash
-# clone and deploy
-git clone <repo> /opt/ktxapi
-cd /opt/ktxapi
+# clone wherever you want
+git clone <repo> ~/obsapi
+cd ~/obsapi
 chmod +x deploy.sh
 ./deploy.sh
 ```
 
-Edit `.env` with your Observium database credentials, then:
+The deploy script installs pm2, dependencies, creates an API key, and starts the service.
+Edit `.env` with your Observium database credentials and restart:
 
 ```bash
-sudo systemctl start ktxapi
+pm2 restart obsapi
 ```
 
 ## Manual Setup
@@ -24,18 +25,34 @@ sudo systemctl start ktxapi
 npm install
 cp .env.example .env
 # edit .env
-node bin/manage-keys.js add "my-key"
+node bin/manage-keys.js add "my-key" --access ro
 npm start
 ```
+
+## Process Management (pm2)
+
+```bash
+pm2 status             # check if running
+pm2 logs obsapi        # tail logs
+pm2 restart obsapi     # restart
+pm2 stop obsapi        # stop
+pm2 delete obsapi      # remove from pm2
+```
+
+The deploy script runs `pm2 save` so the process list survives reboots.
+Run `pm2 startup` and follow its instructions to enable boot persistence.
 
 ## API Key Management
 
 ```bash
-node bin/manage-keys.js add "key-name"    # create new key
-node bin/manage-keys.js list              # list all keys
-node bin/manage-keys.js disable <key>     # disable a key
-node bin/manage-keys.js enable <key>      # re-enable
-node bin/manage-keys.js remove <key>      # delete
+node bin/manage-keys.js add "key-name" --access ro   # read-only key
+node bin/manage-keys.js add "key-name" --access rw   # read-write key
+node bin/manage-keys.js list                         # list all keys
+node bin/manage-keys.js set-access <key> rw          # change to read-write
+node bin/manage-keys.js set-access <key> ro          # change to read-only
+node bin/manage-keys.js disable <key>                # disable a key
+node bin/manage-keys.js enable <key>                 # re-enable
+node bin/manage-keys.js remove <key>                 # delete
 ```
 
 Keys are stored in `api-keys.json`. Send `SIGHUP` to the process to reload keys without restart.
@@ -84,13 +101,17 @@ Base path: `/api/v0`
 |---|---|
 | `/devices/` | Add a device (requires `hostname` in body) |
 
-### PUT
+### PUT / PATCH
 
 | Endpoint | Description |
 |---|---|
 | `/devices/:id` | Update device (disable, ignore) |
 | `/alerts/:id` | Ignore alert (ignore_until_ok, ignore_until) |
 | `/alert_checks/:id` | Enable/disable checker |
+
+Both `PUT` and `PATCH` methods are accepted on all update endpoints.
+
+**Note:** POST, PUT, PATCH, and DELETE endpoints require a `readwrite` API key. Read-only keys will receive a `403` response.
 
 ### DELETE
 
@@ -104,6 +125,53 @@ All list endpoints support:
 - **`fields`** - comma-separated list of columns to return
 - **`pagesize`** - number of results per page
 - **`pageno`** - page number (1-indexed)
+
+## Graph API
+
+Returns PNG images generated from Observium's RRD data. Requires `rrdtool` installed on the server.
+
+```bash
+curl -H "X-API-Key: your-key" "http://localhost:3000/api/v0/graph?type=port_bits&id=123&from=-1d&to=now&width=800&height=300" > graph.png
+```
+
+### Parameters
+
+| Parameter | Required | Description |
+|---|---|---|
+| `type` | yes | Graph type (e.g. `port_bits`, `device_bits`, `storage_usage`) |
+| `id` | yes* | Entity ID. Comma-separated for multi types |
+| `device` | yes* | Device ID (for device-level graphs) |
+| `from` | no | Start time. AT-style (`-1d`, `-8h`) or UNIX timestamp. Default: `-1d` |
+| `to` | no | End time. Default: `now` |
+| `period` | no | Duration in seconds (alternative to from/to). e.g. `86400` for 1 day |
+| `width` | no | Image width in pixels. Default: `800` |
+| `height` | no | Image height in pixels. Default: `300` |
+| `legend` | no | Set to `no` to hide legend |
+| `title` | no | Custom graph title, or `no` to hide |
+
+*Either `id` or `device` is required depending on graph type.
+
+### Supported Graph Types
+
+| Type | Description |
+|---|---|
+| `port_bits` | Port traffic in/out (bits/s) |
+| `port_errors` | Port errors in/out |
+| `port_packets` | Port unicast packets in/out |
+| `device_bits` | Aggregate device traffic (all ports) |
+| `device_uptime` | Device uptime |
+| `device_ping` | Device ping RTT and loss |
+| `storage_usage` | Storage used/free |
+| `processor_usage` | CPU utilization |
+| `mempool_usage` | Memory pool used/free |
+| `sensor_*` | Sensor graphs (e.g. `sensor_temperature`, `sensor_voltage`) |
+| `multiport_bits` | Multiple ports on one graph (comma-separated IDs) |
+
+### Time Formats
+
+- **AT-style**: `-1d`, `-8h`, `-30m`, `now`
+- **UNIX timestamp**: `1629129600`
+- **Period**: `period=3600` (last hour), `period=86400` (last day)
 
 ## Health Check
 
@@ -128,3 +196,4 @@ See `.env.example` for all options.
 | `API_PORT` | 3000 | Listen port |
 | `LOG_LEVEL` | info | Log level (trace/debug/info/warn/error) |
 | `API_KEYS_FILE` | ./api-keys.json | Path to keys file |
+| `RRD_DIR` | /opt/observium/rrd | Path to Observium RRD data directory |

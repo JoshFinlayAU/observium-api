@@ -4,7 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
-echo "=== ktxapi deploy ==="
+echo "=== obsapi deploy ==="
+echo "install dir: ${SCRIPT_DIR}"
 
 # check for node
 if ! command -v node &>/dev/null; then
@@ -25,6 +26,14 @@ fi
 
 echo "node $(node --version)"
 
+# install pm2 globally if not present
+if ! command -v pm2 &>/dev/null; then
+  echo "installing pm2..."
+  sudo npm install -g pm2
+fi
+
+echo "pm2 $(pm2 --version)"
+
 # install deps
 echo "installing dependencies..."
 npm install --production
@@ -39,22 +48,28 @@ fi
 # setup initial api key if none exist
 if [ ! -f api-keys.json ]; then
   echo "creating initial api key..."
-  node bin/manage-keys.js add "default"
+  node bin/manage-keys.js add "default" --access ro
 fi
 
-# install systemd service if systemctl available
-if command -v systemctl &>/dev/null; then
-  echo "installing systemd service..."
-  sudo cp ktxapi.service /etc/systemd/system/ktxapi.service
+# stop existing instance if running
+pm2 delete obsapi 2>/dev/null || true
 
-  # update paths in service file
-  sudo sed -i "s|/opt/ktxapi|${SCRIPT_DIR}|g" /etc/systemd/system/ktxapi.service
+# start with pm2
+echo "starting obsapi with pm2..."
+pm2 start ecosystem.config.js
 
-  sudo systemctl daemon-reload
-  sudo systemctl enable ktxapi
-  echo "service installed. start with: sudo systemctl start ktxapi"
-else
-  echo "no systemd found, run manually with: npm start"
+# save pm2 process list so it survives reboot
+pm2 save
+
+# setup pm2 startup if not already done
+if ! pm2 startup 2>&1 | grep -q "already"; then
+  echo ""
+  echo ">>> to enable auto-start on boot, run the command pm2 startup gives you above <<<"
 fi
 
+echo ""
 echo "=== deploy done ==="
+echo "  pm2 status   - check status"
+echo "  pm2 logs obsapi  - view logs"
+echo "  pm2 restart obsapi - restart"
+echo "  pm2 stop obsapi    - stop"

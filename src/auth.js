@@ -38,4 +38,14 @@ async function authHook(request, reply) {
   request.apiKeyInfo = match
 }
 
-module.exports = { authHook, loadKeys }
+// guard for write operations - call this in any POST/PUT/PATCH/DELETE handler
+function requireWrite(request, reply) {
+  const access = request.apiKeyInfo && request.apiKeyInfo.access
+  if (access !== 'readwrite' && access !== 'rw') {
+    reply.code(403).send({ status: 'error', message: 'api key is read-only' })
+    return false
+  }
+  return true
+}
+
+module.exports = { authHook, requireWrite, loadKeys }

@@ -1,4 +1,5 @@
 const { buildListQuery, formatListResponse, formatSingleResponse } = require('../helpers/query')
+const { requireWrite } = require('../auth')
 
 const TABLE = 'devices'
 const PK = 'device_id'
@@ -45,6 +46,7 @@ async function routes(fastify) {
 
   // add device
   fastify.post('/devices', async (request, reply) => {
+    if (!requireWrite(request, reply)) return
     try {
       const body = request.body || {}
       if (!body.hostname) {
@@ -78,8 +80,9 @@ async function routes(fastify) {
     }
   })
 
-  // update device
-  fastify.put('/devices/:id', async (request, reply) => {
+  // update device (PUT or PATCH)
+  async function updateDevice(request, reply) {
+    if (!requireWrite(request, reply)) return
     try {
       const { id } = request.params
       const body = request.body || {}
@@ -106,10 +109,13 @@ async function routes(fastify) {
       request.log.error(err)
       reply.code(500).send({ status: 'error', message: 'failed to update device' })
     }
-  })
+  }
+  fastify.put('/devices/:id', updateDevice)
+  fastify.patch('/devices/:id', updateDevice)
 
   // delete device
   fastify.delete('/devices/:id', async (request, reply) => {
+    if (!requireWrite(request, reply)) return
     try {
       const { id } = request.params
 

@@ -22,8 +22,8 @@ function saveKeys(keys) {
 }
 
 program
-  .name('ktxapi-keys')
-  .description('manage ktxapi api keys')
+  .name('obsapi-keys')
+  .description('manage obsapi api keys')
   .version('1.0.0')
 
 program
@@ -37,7 +37,8 @@ program
     }
     for (const k of keys) {
       const status = k.enabled === false ? 'DISABLED' : 'ACTIVE'
-      console.log(`  ${k.key}  ${k.name || '(unnamed)'}  [${status}]`)
+      const access = k.access === 'readwrite' ? 'RW' : 'RO'
+      console.log(`  ${k.key}  ${k.name || '(unnamed)'}  [${status}]  [${access}]`)
     }
   })
 
@@ -45,12 +46,19 @@ program
   .command('add')
   .description('create a new api key')
   .argument('[name]', 'friendly name for the key')
-  .action((name) => {
+  .requiredOption('-a, --access <level>', 'access level: ro (read-only) or rw (read-write)')
+  .action((name, opts) => {
+    const lvl = opts.access.toLowerCase()
+    if (lvl !== 'ro' && lvl !== 'rw') {
+      console.log('access must be "ro" or "rw"')
+      process.exit(1)
+    }
+    const access = lvl === 'rw' ? 'readwrite' : 'readonly'
     const keys = loadKeys()
     const key = uuidv4()
-    keys.push({ key, name: name || null, enabled: true, created: new Date().toISOString() })
+    keys.push({ key, name: name || null, access, enabled: true, created: new Date().toISOString() })
     saveKeys(keys)
-    console.log(`created key: ${key}`)
+    console.log(`created ${access} key: ${key}`)
   })
 
 program
@@ -99,6 +107,28 @@ program
     found.enabled = true
     saveKeys(keys)
     console.log('key enabled')
+  })
+
+program
+  .command('set-access')
+  .description('change access level of an existing key')
+  .argument('<key>', 'the api key to modify')
+  .argument('<level>', 'ro (read-only) or rw (read-write)')
+  .action((key, level) => {
+    const lvl = level.toLowerCase()
+    if (lvl !== 'ro' && lvl !== 'rw') {
+      console.log('access must be "ro" or "rw"')
+      process.exit(1)
+    }
+    const keys = loadKeys()
+    const found = keys.find(k => k.key === key)
+    if (!found) {
+      console.log('key not found')
+      process.exit(1)
+    }
+    found.access = lvl === 'rw' ? 'readwrite' : 'readonly'
+    saveKeys(keys)
+    console.log(`key access set to ${found.access}`)
   })
 
 program.parse()
