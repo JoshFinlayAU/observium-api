@@ -14,7 +14,7 @@
   "keywords": ["observium", "api", "network", "monitoring"],
   "license": "MIT",
   "dependencies": {
-    "fastify": "^5.3.2",
+    "fastify": "^5.8.5",
     "knex": "^3.1.0",
     "mysql2": "^3.12.0",
     "dotenv": "^16.4.7",
